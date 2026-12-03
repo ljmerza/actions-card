@@ -78,9 +78,7 @@ export interface NumberSelector {
   mode?: "box" | "slider";
 }
 
-export interface BooleanSelector {
-  // No additional properties
-}
+export type BooleanSelector = Record<string, never>; // No additional properties
 
 export interface SelectSelector {
   options: SelectOption[] | string[];
@@ -96,25 +94,17 @@ export interface SelectOption {
   label: string;
 }
 
-export interface TimeSelector {
-  // No additional properties
-}
+export type TimeSelector = Record<string, never>; // No additional properties
 
-export interface DateSelector {
-  // No additional properties
-}
+export type DateSelector = Record<string, never>; // No additional properties
 
-export interface DatetimeSelector {
-  // No additional properties
-}
+export type DatetimeSelector = Record<string, never>; // No additional properties
 
 export interface DurationSelector {
   enable_day?: boolean;
 }
 
-export interface ColorRgbSelector {
-  // No additional properties
-}
+export type ColorRgbSelector = Record<string, never>; // No additional properties
 
 export interface ColorTempSelector {
   min?: number;
@@ -128,17 +118,11 @@ export interface IconSelector {
   placeholder?: string;
 }
 
-export interface TemplateSelector {
-  // No additional properties
-}
+export type TemplateSelector = Record<string, never>; // No additional properties
 
-export interface ObjectSelector {
-  // No additional properties
-}
+export type ObjectSelector = Record<string, never>; // No additional properties
 
-export interface ActionSelector {
-  // No additional properties
-}
+export type ActionSelector = Record<string, never>; // No additional properties
 
 export interface ServiceField {
   name?: string;

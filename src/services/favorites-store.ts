@@ -3,7 +3,7 @@ import { QuickAction } from "../types/config";
 const STORAGE_KEY = "actions-card-favorites";
 
 function generateId(): string {
-  return `fav-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  return `fav-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
 export function getFavorites(): QuickAction[] {

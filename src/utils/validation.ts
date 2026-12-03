@@ -1,4 +1,4 @@
-import { ServiceSchema, ServiceField } from "../types/service";
+import { ServiceSchema } from "../types/service";
 import { HassServiceTarget } from "../types/hass";
 
 export interface ValidationResult {

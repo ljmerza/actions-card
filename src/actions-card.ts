@@ -1,13 +1,12 @@
 import { LitElement, html, nothing, PropertyValues, TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import { HomeAssistant, HassServiceTarget } from "./types/hass";
 import {
   ActionsCardConfig,
   DEFAULT_CONFIG,
-  ServiceConfig,
   getServiceConfigs,
-  getServiceString,
 } from "./types/config";
+import type { LovelaceGridOptions } from "./types/lovelace";
 import { HassServices, ServiceSchema, parseService } from "./types/service";
 import { cardStyles } from "./styles/card-styles";
 import { getServices, getServiceSchema } from "./services/service-api";
@@ -33,7 +32,6 @@ import {
 import { validateFormData, ValidationResult } from "./utils/validation";
 import { undoManager } from "./services/undo-manager";
 
-@customElement("actions-card")
 export class ActionsCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
@@ -85,6 +83,10 @@ export class ActionsCard extends LitElement {
 
   public getCardSize(): number {
     return 3;
+  }
+
+  public getGridOptions(): LovelaceGridOptions {
+    return { columns: 12, min_columns: 6, rows: "auto" };
   }
 
   protected async firstUpdated(): Promise<void> {
@@ -201,13 +203,34 @@ export class ActionsCard extends LitElement {
   }
 
   private _handleKeyDown = (e: KeyboardEvent): void => {
-    // Only handle if not focused in an input
-    const target = e.target as HTMLElement;
-    if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
+    // Only handle if not focused in an input. e.target is retargeted to this card for
+    // events from inside shadow DOM, so look at the real origin via composedPath().
+    const path = e.composedPath();
+    const origin = path[0] as HTMLElement | undefined;
+    if (
+      origin &&
+      (["INPUT", "TEXTAREA", "SELECT"].includes(origin.tagName) || origin.isContentEditable)
+    ) {
       return;
     }
+    const cardIndex = path.indexOf(this);
+    const inCard = path.slice(0, cardIndex === -1 ? path.length : cardIndex) as Element[];
+    const insideFormControl = inCard.some(
+      (node) => node.localName === "ha-form" || node.localName === "ha-selector"
+    );
+    if (insideFormControl) {
+      return;
+    }
+    // Enter on a focused button or link only activates that control.
+    const onButton = inCard.some(
+      (node) =>
+        node.localName === "button" ||
+        node.localName === "ha-button" ||
+        node.localName === "a" ||
+        node.getAttribute?.("role") === "button"
+    );
 
-    if (e.key === "Enter" && this._selectedService && !this._executing) {
+    if (e.key === "Enter" && !onButton && this._selectedService && !this._executing) {
       e.preventDefault();
       this._handleExecute();
     } else if (e.key === "Escape") {
@@ -275,24 +298,25 @@ export class ActionsCard extends LitElement {
                 <div style="display: flex; gap: 8px; align-items: center;">
                   ${this._config?.favorites?.enabled !== false
                     ? html`
-                        <mwc-icon-button
-                          class="star-button ${this._isFavorited ? "active" : ""}"
+                        <button
+                          type="button"
+                          class="icon-button star-button ${this._isFavorited ? "active" : ""}"
                           @click=${this._handleToggleFavorite}
                           title="${this._isFavorited ? "Remove from favorites" : "Add to favorites"}"
+                          aria-label="${this._isFavorited ? "Remove from favorites" : "Add to favorites"}"
                         >
                           <ha-icon .icon=${this._isFavorited ? "mdi:star" : "mdi:star-outline"}></ha-icon>
-                        </mwc-icon-button>
+                        </button>
                       `
                     : nothing}
-                  <mwc-button
+                  <ha-button
                     class="execute-button"
-                    raised
                     @click=${this._handleExecute}
                     .disabled=${this._executing || !this._validation.valid}
                   >
                     ${this._executing ? "Executing..." : "Execute"}
                     <span class="keyboard-hint">(Enter)</span>
-                  </mwc-button>
+                  </ha-button>
                 </div>
               </div>
             `
@@ -307,7 +331,7 @@ export class ActionsCard extends LitElement {
   private _renderLoading(): TemplateResult {
     return html`
       <div class="loading">
-        <ha-circular-progress indeterminate></ha-circular-progress>
+        <div class="spinner" role="progressbar" aria-label="Loading"></div>
       </div>
     `;
   }
@@ -363,25 +387,25 @@ export class ActionsCard extends LitElement {
     });
 
     return html`
-      <ha-select
-        .label=${"Select Action"}
-        .value=${this._selectedService || ""}
-        @selected=${this._handleServiceSelected}
-        @closed=${(e: Event) => e.stopPropagation()}
-        fixedMenuPosition
-        naturalMenuWidth
+      <select
+        class="service-select"
+        aria-label="Select Action"
+        @change=${this._handleServiceSelected}
       >
+        <option value="" disabled .selected=${!this._selectedService}>
+          Select Action
+        </option>
         ${validServices.map(
           (config) => html`
-            <mwc-list-item .value=${config.service}>
-              ${config.icon
-                ? html`<ha-icon slot="graphic" .icon=${config.icon}></ha-icon>`
-                : nothing}
+            <option
+              .value=${config.service}
+              .selected=${this._selectedService === config.service}
+            >
               ${config.label || this._getServiceDisplayName(config.service)}
-            </mwc-list-item>
+            </option>
           `
         )}
-      </ha-select>
+      </select>
     `;
   }
 
@@ -521,12 +545,17 @@ export class ActionsCard extends LitElement {
       <div class="response-section ${this._responseError ? "response-error" : ""}">
         <div class="response-header">
           <h4>${this._responseError ? "Error" : "Response"}</h4>
-          <mwc-icon-button @click=${() => {
-            this._lastResponse = null;
-            this._responseError = null;
-          }}>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Close"
+            @click=${() => {
+              this._lastResponse = null;
+              this._responseError = null;
+            }}
+          >
             <ha-icon icon="mdi:close"></ha-icon>
-          </mwc-icon-button>
+          </button>
         </div>
         <div class="response-content">
           ${this._responseError || JSON.stringify(this._lastResponse, null, 2)}
@@ -544,12 +573,14 @@ export class ActionsCard extends LitElement {
             ? html`<span class="undo-timer">(${Math.ceil(this._undoTimeRemaining / 1000)}s)</span>`
             : nothing}
         </div>
-        <mwc-button
+        <ha-button
           class="undo-button"
+          appearance="plain"
+          size="s"
           @click=${this._handleUndo}
         >
           Undo
-        </mwc-button>
+        </ha-button>
       </div>
     `;
   }
@@ -581,15 +612,17 @@ export class ActionsCard extends LitElement {
                 <div class="favorite-name">${fav.name}</div>
                 ${fav.id
                   ? html`
-                      <mwc-icon-button
-                        class="favorite-delete"
+                      <button
+                        type="button"
+                        class="icon-button favorite-delete"
+                        aria-label="Delete quick action"
                         @click=${(e: Event) => {
                           e.stopPropagation();
                           this._handleDeleteFavorite(fav.id!);
                         }}
                       >
                         <ha-icon icon="mdi:close"></ha-icon>
-                      </mwc-icon-button>
+                      </button>
                     `
                   : nothing}
               </div>
@@ -615,9 +648,14 @@ export class ActionsCard extends LitElement {
       <div class="history-section">
         <div class="history-header">
           <h3>Recent Actions</h3>
-          <mwc-icon-button @click=${this._handleClearHistory}>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label="Clear history"
+            @click=${this._handleClearHistory}
+          >
             <ha-icon icon="mdi:delete-outline"></ha-icon>
-          </mwc-icon-button>
+          </button>
         </div>
         <div class="history-list">
           ${displayHistory.map(
@@ -686,7 +724,7 @@ export class ActionsCard extends LitElement {
     }
   }
 
-  private _handleServiceSelected(e: CustomEvent): void {
+  private _handleServiceSelected(e: Event): void {
     const value = (e.target as HTMLSelectElement).value;
     if (!value) return;
     this._selectService(value);
@@ -924,6 +962,10 @@ export class ActionsCard extends LitElement {
     });
     this.dispatchEvent(event);
   }
+}
+
+if (!customElements.get("actions-card")) {
+  customElements.define("actions-card", ActionsCard);
 }
 
 declare global {
