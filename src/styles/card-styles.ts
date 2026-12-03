@@ -107,10 +107,6 @@ export const cardStyles = css`
     width: 100%;
   }
 
-  .execute-button {
-    --mdc-theme-primary: var(--primary-color);
-  }
-
   .history-section {
     border-top: 1px solid var(--divider-color);
     padding: var(--actions-card-padding);
@@ -193,6 +189,66 @@ export const cardStyles = css`
     display: flex;
     justify-content: center;
     padding: 32px;
+  }
+
+  .spinner {
+    width: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    border: 4px solid var(--divider-color);
+    border-top-color: var(--primary-color);
+    border-radius: 50%;
+    animation: actions-card-spin 1s linear infinite;
+  }
+
+  @keyframes actions-card-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Native replacements for HA's removed mwc-* elements */
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    --mdc-icon-size: 24px;
+  }
+
+  .icon-button:hover {
+    background: rgba(127, 127, 127, 0.15);
+  }
+
+  .icon-button:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  .service-select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--divider-color);
+    border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  .service-select:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
   }
 
   .error-message {
@@ -330,10 +386,6 @@ export const cardStyles = css`
     border-top: 1px solid var(--divider-color);
   }
 
-  .undo-button {
-    --mdc-theme-primary: var(--warning-color, #ff9800);
-  }
-
   .undo-message {
     flex: 1;
     font-size: 0.875rem;
@@ -452,7 +504,6 @@ export const cardStyles = css`
   }
 
   .star-button {
-    --mdc-icon-button-size: 40px;
     --mdc-icon-size: 20px;
     color: var(--warning-color, #ff9800);
   }
