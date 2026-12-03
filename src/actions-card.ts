@@ -204,9 +204,24 @@ export class ActionsCard extends LitElement {
   }
 
   private _handleKeyDown = (e: KeyboardEvent): void => {
-    // Only handle if not focused in an input
-    const target = e.target as HTMLElement;
-    if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
+    // Only handle if not focused in an input. e.target is retargeted to this card for
+    // events from inside shadow DOM, so look at the real origin via composedPath().
+    const path = e.composedPath();
+    const origin = path[0] as HTMLElement | undefined;
+    if (
+      origin &&
+      (["INPUT", "TEXTAREA", "SELECT"].includes(origin.tagName) || origin.isContentEditable)
+    ) {
+      return;
+    }
+    const cardIndex = path.indexOf(this);
+    const insideFormControl = path
+      .slice(0, cardIndex === -1 ? path.length : cardIndex)
+      .some((node) => {
+        const tag = (node as HTMLElement).localName;
+        return tag === "ha-form" || tag === "ha-selector";
+      });
+    if (insideFormControl) {
       return;
     }
 
