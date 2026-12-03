@@ -1,5 +1,5 @@
 import { LitElement, html, css, PropertyValues, TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import type { HomeAssistant } from './types/hass';
 import { ActionsCardConfig, ServiceConfig, getServiceString } from './types/config';
 import type { HassServices } from './types/service';
@@ -41,7 +41,6 @@ const LABELS: Record<string, string> = {
 const HISTORY_KEYS = ['enabled', 'max_items', 'show_timestamp'] as const;
 const LAYOUT_KEYS = ['compact', 'show_service_description'] as const;
 
-@customElement('actions-card-editor')
 export class ActionsCardEditor extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
@@ -217,6 +216,10 @@ export class ActionsCardEditor extends LitElement {
       display: block;
     }
   `;
+}
+
+if (!customElements.get('actions-card-editor')) {
+  customElements.define('actions-card-editor', ActionsCardEditor);
 }
 
 declare global {

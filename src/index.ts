@@ -8,11 +8,13 @@ console.info(
   'color: #039be5; background: white; font-weight: 700;',
 );
 
-// Register the card
+// Register the card (once, even if the bundle is loaded twice)
 window.customCards = window.customCards || [];
-window.customCards.push({
-  type: 'actions-card',
-  name: 'Actions Card',
-  description: 'A card for executing Home Assistant services with dynamic forms',
-  preview: false,
-});
+if (!window.customCards.some((card) => card.type === 'actions-card')) {
+  window.customCards.push({
+    type: 'actions-card',
+    name: 'Actions Card',
+    description: 'A card for executing Home Assistant services with dynamic forms',
+    preview: false,
+  });
+}

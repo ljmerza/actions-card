@@ -1,5 +1,5 @@
 import { LitElement, html, nothing, PropertyValues, TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import { HomeAssistant, HassServiceTarget } from "./types/hass";
 import {
   ActionsCardConfig,
@@ -32,7 +32,6 @@ import {
 import { validateFormData, ValidationResult } from "./utils/validation";
 import { undoManager } from "./services/undo-manager";
 
-@customElement("actions-card")
 export class ActionsCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
@@ -957,6 +956,10 @@ export class ActionsCard extends LitElement {
     });
     this.dispatchEvent(event);
   }
+}
+
+if (!customElements.get("actions-card")) {
+  customElements.define("actions-card", ActionsCard);
 }
 
 declare global {
