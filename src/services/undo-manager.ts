@@ -53,13 +53,14 @@ export class UndoManager {
 
     // Try to reverse the action
     try {
-      // For toggle/turn_on/turn_off actions, we can reverse them
-      if (this.isReversible(domain, service)) {
-        const reverseService = this.getReverseService(domain, service, previousStates);
-        const reverseData = this.getReverseData(previousStates);
+      if (["toggle", "turn_on", "turn_off"].includes(service)) {
+        // Put every targeted entity back the way it was before the action
+        await this.restoreStates(hass, previousStates, true);
+      } else if (this.isReversible(domain, service)) {
+        const reverseService = this.getReverseService(service);
 
         if (reverseService && target) {
-          await hass.callService(domain, reverseService, reverseData, target);
+          await hass.callService(domain, reverseService, {}, target);
         }
       } else {
         // For other actions, try to restore previous states
@@ -135,46 +136,34 @@ export class UndoManager {
     return reversible.includes(service);
   }
 
-  private getReverseService(
-    domain: string,
-    service: string,
-    previousStates: Record<string, HassEntity>
-  ): string | null {
-    // Simple reversals
-    if (service === "turn_on") return "turn_off";
-    if (service === "turn_off") return "turn_on";
+  private getReverseService(service: string): string | null {
     if (service === "open") return "close";
     if (service === "close") return "open";
-
-    // For toggle, check previous state
-    if (service === "toggle") {
-      const states = Object.values(previousStates);
-      if (states.length > 0) {
-        return states[0].state === "on" ? "turn_off" : "turn_on";
-      }
-    }
-
     return null;
   }
 
-  private getReverseData(
-    previousStates: Record<string, HassEntity>
-  ): Record<string, unknown> {
+  // Data for turn_on that brings a light back to how it looked. Only one color attribute is sent
+  // (HA rejects mixing them) and color temperature is in Kelvin (HA dropped mireds in 2026.3).
+  private getRestoreData(domain: string, state: HassEntity): Record<string, unknown> {
     const data: Record<string, unknown> = {};
+    if (domain !== "light") return data;
 
-    // For lights, restore brightness, color, etc.
-    const states = Object.values(previousStates);
-    if (states.length > 0) {
-      const state = states[0];
-      if (state.attributes.brightness) {
-        data.brightness = state.attributes.brightness;
-      }
-      if (state.attributes.rgb_color) {
-        data.rgb_color = state.attributes.rgb_color;
-      }
-      if (state.attributes.color_temp) {
-        data.color_temp = state.attributes.color_temp;
-      }
+    const attrs = state.attributes;
+    if (typeof attrs.brightness === "number") {
+      data.brightness = attrs.brightness;
+    }
+
+    const colorAttr: Record<string, string> = {
+      color_temp: "color_temp_kelvin",
+      hs: "hs_color",
+      rgb: "rgb_color",
+      rgbw: "rgbw_color",
+      rgbww: "rgbww_color",
+      xy: "xy_color",
+    };
+    const key = colorAttr[attrs.color_mode as string];
+    if (key && attrs[key] != null) {
+      data[key] = attrs[key];
     }
 
     return data;
@@ -182,22 +171,33 @@ export class UndoManager {
 
   private async restoreStates(
     hass: HomeAssistant,
-    previousStates: Record<string, HassEntity>
+    previousStates: Record<string, HassEntity>,
+    throwOnFailure = false
   ): Promise<void> {
-    // For complex actions, try to restore each entity to its previous state
+    let firstError: unknown = null;
+
+    // Try to restore each entity to its previous state
     for (const [entityId, state] of Object.entries(previousStates)) {
       const domain = entityId.split(".")[0];
 
       try {
         if (state.state === "on") {
-          await hass.callService(domain, "turn_on", {}, { entity_id: entityId });
+          await hass.callService(
+            domain,
+            "turn_on",
+            this.getRestoreData(domain, state),
+            { entity_id: entityId }
+          );
         } else if (state.state === "off") {
           await hass.callService(domain, "turn_off", {}, { entity_id: entityId });
         }
       } catch (err) {
         console.warn(`Failed to restore state for ${entityId}:`, err);
+        firstError ??= err;
       }
     }
+
+    if (throwOnFailure && firstError) throw firstError;
   }
 }
 
