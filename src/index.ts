@@ -15,5 +15,4 @@ window.customCards.push({
   name: 'Actions Card',
   description: 'A card for executing Home Assistant services with dynamic forms',
   preview: false,
-  documentationURL: 'https://github.com/yourusername/actions-card',
 });
