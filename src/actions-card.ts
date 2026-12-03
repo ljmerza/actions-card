@@ -214,17 +214,23 @@ export class ActionsCard extends LitElement {
       return;
     }
     const cardIndex = path.indexOf(this);
-    const insideFormControl = path
-      .slice(0, cardIndex === -1 ? path.length : cardIndex)
-      .some((node) => {
-        const tag = (node as HTMLElement).localName;
-        return tag === "ha-form" || tag === "ha-selector";
-      });
+    const inCard = path.slice(0, cardIndex === -1 ? path.length : cardIndex) as Element[];
+    const insideFormControl = inCard.some(
+      (node) => node.localName === "ha-form" || node.localName === "ha-selector"
+    );
     if (insideFormControl) {
       return;
     }
+    // Enter on a focused button or link only activates that control.
+    const onButton = inCard.some(
+      (node) =>
+        node.localName === "button" ||
+        node.localName === "ha-button" ||
+        node.localName === "a" ||
+        node.getAttribute?.("role") === "button"
+    );
 
-    if (e.key === "Enter" && this._selectedService && !this._executing) {
+    if (e.key === "Enter" && !onButton && this._selectedService && !this._executing) {
       e.preventDefault();
       this._handleExecute();
     } else if (e.key === "Escape") {
